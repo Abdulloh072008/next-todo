@@ -1,65 +1,81 @@
-import Image from "next/image";
+// ─────────────────────────────────────────────────────────────────────────────
+// app/page.tsx  →  the HOME PAGE, an async SERVER COMPONENT.
+//
+// CONCEPT MAP (which file demonstrates what):
+//   app/page.tsx ............... Server Component fetching data on the server
+//   lib/api.ts ................. fetch() data-fetching + cache strategies (server-only)
+//   lib/db.ts .................. local persistence (server-only, spec's "lib/db.ts")
+//   app/actions.ts ............. Server Actions (add / toggle / delete / edit)
+//   app/api/todos/route.ts ..... Route Handler (GET + POST over HTTP)
+//   components/stats-swr.tsx ... Client Component fetching that route with SWR
+//   components/slow-stats.tsx .. Streaming with <Suspense> (2s artificial delay)
+//   components/cache-demo.tsx .. force-cache / no-store / revalidate demo
+//   loading.tsx ................ route-level streaming skeleton
+//   error.tsx .................. error boundary
+//
+// This component reads todos DIRECTLY from the data layer on the server (no API
+// round-trip from the browser) and renders them. Because getTodos() uses a
+// no-store fetch, the page is dynamic and always shows live data.
+// ─────────────────────────────────────────────────────────────────────────────
+import { Suspense } from "react";
+import { getTodos } from "@/lib/api";
+import AddTodo from "@/app/components/add-todo";
+import TodoItem from "@/app/components/todo-item";
+import StatsSwr from "@/app/components/stats-swr";
+import SlowStats from "@/app/components/slow-stats";
+import CacheDemo from "@/app/components/cache-demo";
 
-export default function Home() {
+export default async function Home() {
+  // ── Server Component fetching data on the server ──
+  const todos = await getTodos();
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="mx-auto w-full max-w-2xl px-4 py-10">
+      <header className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-tight">Todos</h1>
+        <p className="text-sm text-neutral-500">
+          A Next.js 16 data-fetching reference · data from the Softclub API
+        </p>
+      </header>
+
+      {/* Server Action to add a todo (client wrapper shows a pending state) */}
+      <div className="mb-6">
+        <AddTodo />
+      </div>
+
+      {/* Two stat widgets: one streamed from the server, one fetched by the
+          client with SWR — the same numbers via two different patterns. */}
+      <div className="mb-6 grid gap-3 sm:grid-cols-2">
+        <Suspense
+          fallback={
+            <div className="rounded-xl border border-black/10 bg-white p-4 text-sm text-neutral-400 shadow-sm dark:border-white/10 dark:bg-neutral-900">
+              Crunching progress…
+            </div>
+          }
+        >
+          {/* Streaming / Suspense — slow part loads separately */}
+          <SlowStats />
+        </Suspense>
+        <StatsSwr />
+      </div>
+
+      {/* The list itself (Server Component read) */}
+      {todos.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-black/15 p-10 text-center text-sm text-neutral-500 dark:border-white/15">
+          No todos yet. Add your first one above. ✨
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      ) : (
+        <ul className="space-y-2">
+          {todos.map((todo) => (
+            <TodoItem key={todo.id} todo={todo} />
+          ))}
+        </ul>
+      )}
+
+      {/* Caching strategies demo */}
+      <section className="mt-8">
+        <CacheDemo />
+      </section>
+    </main>
   );
 }
